@@ -1,9 +1,14 @@
 import os
+from typing import Optional
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from dotenv import load_dotenv
 from .rag_manager import RAGManager
+
+# Load environment variables from .env
+load_dotenv()
 
 app = FastAPI(
     title="RAG Document Search API",
@@ -25,7 +30,7 @@ rag_manager = RAGManager()
 
 # Pydantic request models
 class IndexRequest(BaseModel):
-    api_key: str = Field(..., description="Google Gemini API Key")
+    api_key: Optional[str] = Field(None, description="Google Gemini API Key")
 
 class QueryRequest(BaseModel):
     query: str = Field(..., description="Search query")
@@ -33,7 +38,7 @@ class QueryRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     query: str = Field(..., description="User message")
-    api_key: str = Field(..., description="Google Gemini API Key")
+    api_key: Optional[str] = Field(None, description="Google Gemini API Key")
     temperature: float = Field(0.3, ge=0.0, le=2.0, description="LLM Temperature")
     top_k: int = Field(4, ge=1, le=10, description="Number of chunks to retrieve")
 
@@ -122,6 +127,12 @@ async def chat_with_document(request: ChatRequest):
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Generation Error: {str(e)}")
+
+@app.get("/api/config")
+async def get_config():
+    """Returns whether the server has the Gemini API Key configured in its environment."""
+    has_key = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+    return {"has_api_key": has_key}
 
 # Ensure frontend directory exists
 frontend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../frontend"))

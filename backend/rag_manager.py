@@ -80,18 +80,22 @@ class RAGManager:
         self.vector_store = None
         return self.chunks_data
 
-    def index_document(self, api_key: str) -> bool:
+    def index_document(self, api_key: Optional[str] = None) -> bool:
         """Embeds the chunks using Google Gemini embeddings and indexes them in-memory."""
         if not self.documents:
             raise ValueError("No chunks have been generated yet. Please split the document first.")
-        if not api_key:
-            raise ValueError("Google Gemini API Key is required for indexing.")
+        
+        # Load fallback from environment if not provided by client
+        import os
+        key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        if not key:
+            raise ValueError("Google Gemini API Key is required for indexing (please set GEMINI_API_KEY environment variable or pass from client).")
 
         try:
             # Setup embeddings model
             embeddings = GoogleGenerativeAIEmbeddings(
-                model="models/text-embedding-004",
-                google_api_key=api_key
+                model="models/embedding-001",
+                google_api_key=key
             )
             
             # Setup in-memory vector database
@@ -122,11 +126,15 @@ class RAGManager:
             })
         return retrieved_data
 
-    def chat(self, query: str, api_key: str, temperature: float, top_k: int) -> Dict[str, Any]:
+    def chat(self, query: str, api_key: Optional[str], temperature: float, top_k: int) -> Dict[str, Any]:
         """Performs Retrieval-Augmented Generation using the vector store and Gemini API."""
         if not self.vector_store:
             raise ValueError("Vector store is not initialized. Please index the document first.")
-        if not api_key:
+        
+        # Load fallback from environment if not provided by client
+        import os
+        key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        if not key:
             raise ValueError("Google Gemini API Key is required for generation.")
 
         # 1. Retrieve
@@ -163,7 +171,7 @@ Answer:"""
             # 3. Generate
             llm = ChatGoogleGenerativeAI(
                 model="gemini-1.5-flash",
-                google_api_key=api_key,
+                google_api_key=key,
                 temperature=temperature
             )
             

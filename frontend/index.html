@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Interactive RAG Document Search Chatbot</title>
+    <title>DocuChat - Chat with your Documents</title>
     <!-- Google Fonts: Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,268 +13,192 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="app-container">
-        <!-- Sidebar Controls -->
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <div class="logo">
-                    <i class="fa-solid fa-brain-circuit logo-icon"></i>
-                    <span>RAG Studio</span>
-                </div>
-                <p class="sidebar-subtitle">LangChain Visualizer</p>
-            </div>
+    <div class="app-wrapper">
+        <!-- Toast Notifications -->
+        <div id="toast" class="toast hidden"></div>
 
-            <div class="sidebar-scroll">
-                <!-- API Credentials Group -->
-                <div class="config-group">
-                    <h3><i class="fa-solid fa-key"></i> Configuration</h3>
-                    <div class="input-container">
-                        <label for="apiKey">Gemini API Key</label>
+        <!-- 1. Welcome / Ingestion Screen -->
+        <div id="welcomeContainer" class="welcome-container">
+            <div class="welcome-card card">
+                <div class="welcome-header">
+                    <i class="fa-solid fa-comments-dollar welcome-logo"></i>
+                    <h1>DocuChat</h1>
+                    <p class="welcome-subtitle">AI-Powered Retrieval Augmented Generation (RAG) Document Assistant</p>
+                </div>
+
+                <!-- Dropzone Area -->
+                <div class="drop-zone" id="dropZone">
+                    <i class="fa-solid fa-file-pdf drop-icon"></i>
+                    <span class="drop-text">Drag & drop your document here or <span class="browse-link">browse files</span></span>
+                    <p class="drop-formats">Supports PDF, MD, and TXT</p>
+                    <input type="file" id="fileInput" accept=".txt,.md,.pdf" style="display:none;">
+                </div>
+
+                <!-- File Processing Loader -->
+                <div id="loadingContainer" class="loading-container hidden">
+                    <div class="spinner-large"></div>
+                    <h3 id="loadingStatus">Uploading document...</h3>
+                    <p class="loading-desc">Setting up local RAG pipelines & generating vector embeddings.</p>
+                </div>
+
+                <!-- Alert for Missing API Key -->
+                <div id="apiKeyAlert" class="alert-box warning hidden">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <div class="alert-content">
+                        <h4>Gemini API Key Required</h4>
+                        <p>You need a Gemini API Key to run RAG. Get a free key from <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Google AI Studio <i class="fa-solid fa-arrow-up-right-from-square"></i></a> and configure it in Settings.</p>
+                        <button id="alertConfigureBtn" class="btn btn-outline btn-sm"><i class="fa-solid fa-cog"></i> Open Settings</button>
+                    </div>
+                </div>
+
+                <div id="welcomeFooter" class="welcome-footer">
+                    <button id="welcomeSettingsBtn" class="btn btn-outline"><i class="fa-solid fa-cog"></i> Advanced Settings</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Main Chat Screen (Hidden by Default) -->
+        <div id="chatContainer" class="chat-container hidden">
+            <!-- Chat Header -->
+            <header class="chat-header-bar">
+                <div class="header-doc-info">
+                    <i class="fa-solid fa-file-invoice file-doc-icon"></i>
+                    <div>
+                        <h3 id="activeFileName">document.pdf</h3>
+                        <p class="active-doc-subtitle">RAG Vector Database Active</p>
+                    </div>
+                </div>
+
+                <div class="header-actions">
+                    <button id="changeDocBtn" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Change File
+                    </button>
+                    <button id="debugToggleBtn" class="btn btn-outline btn-sm hidden">
+                        <i class="fa-solid fa-terminal"></i> Debug Inspector
+                    </button>
+                    <button id="settingsBtn" class="btn btn-icon-round" title="RAG Settings">
+                        <i class="fa-solid fa-cog"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Chat Timeline -->
+            <div class="chat-messages" id="chatMessages"></div>
+
+            <!-- Chat Input Footer -->
+            <footer class="chat-input-bar">
+                <div class="input-panel">
+                    <textarea id="chatInput" placeholder="Ask a question about the uploaded document..." rows="1"></textarea>
+                    <button id="sendChatBtn" class="btn btn-primary btn-round">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </footer>
+        </div>
+
+        <!-- 3. Debug Drawer Panel (Hidden by Default, Slides Out) -->
+        <div id="debugDrawer" class="debug-drawer">
+            <div class="drawer-header">
+                <h3><i class="fa-solid fa-terminal"></i> RAG Debug Console</h3>
+                <button id="closeDrawerBtn" class="btn-icon"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="drawer-content" id="debugContent">
+                <div class="empty-debug">
+                    <i class="fa-solid fa-code"></i>
+                    <p>Send a chat message to inspect the prompt structure, variables, and similarity contexts in real-time.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Advanced Settings Modal Overlay -->
+        <div id="settingsModal" class="modal-overlay hidden">
+            <div class="modal-card card">
+                <div class="modal-header">
+                    <h2><i class="fa-solid fa-sliders"></i> RAG Settings</h2>
+                    <button id="closeModalBtn" class="btn-icon"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="modal-body">
+                    <!-- API Key Section -->
+                    <div class="form-group">
+                        <label for="apiKey">Google Gemini API Key</label>
                         <div class="password-wrapper">
-                            <input type="password" id="apiKey" placeholder="Enter Gemini API Key..." autocomplete="off">
+                            <input type="password" id="apiKey" placeholder="AIzaSy..." autocomplete="off">
                             <button type="button" id="toggleKeyVisibility" class="btn-icon">
                                 <i class="fa-solid fa-eye"></i>
                             </button>
                         </div>
                         <span class="help-text">
-                            Get a free key from <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Google AI Studio <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+                            Strictly saved locally in browser storage. Obtain free key from <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Google AI Studio <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
                         </span>
                     </div>
-                </div>
 
-                <!-- Ingestion Settings Group -->
-                <div class="config-group">
-                    <h3><i class="fa-solid fa-scissors"></i> Ingestion Settings</h3>
-                    <div class="input-container">
-                        <div class="label-with-val">
+                    <!-- Ingestion / Split controls -->
+                    <div class="form-group">
+                        <div class="label-row">
                             <label for="chunkSize">Chunk Size</label>
-                            <span id="chunkSizeVal" class="slider-value">500</span>
+                            <span id="chunkSizeVal" class="badge">500</span>
                         </div>
                         <input type="range" id="chunkSize" min="100" max="2000" step="50" value="500">
-                        <span class="help-text">Max characters per chunk.</span>
+                        <span class="help-text">Controls text granularity. Maximum character lengths per chunk.</span>
                     </div>
 
-                    <div class="input-container">
-                        <div class="label-with-val">
+                    <div class="form-group">
+                        <div class="label-row">
                             <label for="chunkOverlap">Chunk Overlap</label>
-                            <span id="chunkOverlapVal" class="slider-value">50</span>
+                            <span id="chunkOverlapVal" class="badge">50</span>
                         </div>
                         <input type="range" id="chunkOverlap" min="0" max="500" step="10" value="50">
-                        <span class="help-text">Overlapping chars between adjacent chunks.</span>
+                        <span class="help-text">Overlapping character margins between contiguous chunks.</span>
                     </div>
-                </div>
 
-                <!-- Retrieval Settings Group -->
-                <div class="config-group">
-                    <h3><i class="fa-solid fa-sliders"></i> RAG Settings</h3>
-                    <div class="input-container">
-                        <div class="label-with-val">
+                    <!-- Retrieval / Prompt controls -->
+                    <div class="form-group">
+                        <div class="label-row">
                             <label for="topK">Retrieve Count (Top-K)</label>
-                            <span id="topKVal" class="slider-value">4</span>
+                            <span id="topKVal" class="badge">4</span>
                         </div>
                         <input type="range" id="topK" min="1" max="10" step="1" value="4">
-                        <span class="help-text">Number of chunks fed to prompt context.</span>
+                        <span class="help-text">The number of matching chunks injected into the final LLM prompt.</span>
                     </div>
 
-                    <div class="input-container">
-                        <div class="label-with-val">
+                    <div class="form-group">
+                        <div class="label-row">
                             <label for="temperature">LLM Temperature</label>
-                            <span id="temperatureVal" class="slider-value">0.3</span>
+                            <span id="temperatureVal" class="badge">0.3</span>
                         </div>
                         <input type="range" id="temperature" min="0.0" max="1.0" step="0.05" value="0.3">
-                        <span class="help-text">Higher values make output more creative.</span>
+                        <span class="help-text">Creativity level (0.0 = factual & strict, 1.0 = highly creative).</span>
+                    </div>
+
+                    <!-- Debug Toggle -->
+                    <div class="form-group toggle-group">
+                        <label for="showDebugToggle">Show Developer Debug Console</label>
+                        <input type="checkbox" id="showDebugToggle" class="toggle-checkbox">
                     </div>
                 </div>
-            </div>
-
-            <!-- Pipeline Status Footer -->
-            <div class="status-footer">
-                <div class="status-item">
-                    <span class="status-dot" id="docStatusDot"></span>
-                    <span class="status-text" id="docStatusText">No Document Loaded</span>
-                </div>
-                <div class="status-item">
-                    <span class="status-dot" id="dbStatusDot"></span>
-                    <span class="status-text" id="dbStatusText">Vector Store Empty</span>
+                <div class="modal-footer">
+                    <button id="saveSettingsBtn" class="btn btn-primary">Save Settings</button>
                 </div>
             </div>
-        </aside>
+        </div>
 
-        <!-- Main Workspace -->
-        <main class="workspace">
-            <header class="workspace-header">
-                <nav class="tabs">
-                    <button class="tab-btn active" data-tab="tab-ingest" id="tabBtnIngest">
-                        <i class="fa-solid fa-file-import"></i> 1. Document & Chunking
-                    </button>
-                    <button class="tab-btn" data-tab="tab-retrieve" id="tabBtnRetrieve" disabled>
-                        <i class="fa-solid fa-magnifying-glass"></i> 2. Semantic Search
-                    </button>
-                    <button class="tab-btn" data-tab="tab-chat" id="tabBtnChat" disabled>
-                        <i class="fa-solid fa-comments"></i> 3. RAG Chatbot
-                    </button>
-                </nav>
-            </header>
-
-            <!-- Workspace Content -->
-            <div class="workspace-content">
-                <!-- Toast Notification -->
-                <div id="toast" class="toast hidden"></div>
-
-                <!-- Tab 1: Ingestion & Splitting -->
-                <section id="tab-ingest" class="tab-panel active">
-                    <div class="panel-layout">
-                        <!-- Left side: Ingestion control & stats -->
-                        <div class="ingest-header">
-                            <div class="card upload-card">
-                                <h2>Load Your Document</h2>
-                                <p class="card-desc">Upload a PDF, Markdown, or Text file to split into vectorizable chunks.</p>
-                                
-                                <div class="drop-zone" id="dropZone">
-                                    <i class="fa-solid fa-cloud-arrow-up drop-icon"></i>
-                                    <span class="drop-text">Drag & Drop file here or <span class="browse-link">browse</span></span>
-                                    <input type="file" id="fileInput" accept=".txt,.md,.pdf" style="display:none;">
-                                </div>
-                                <div id="selectedFileInfo" class="selected-file-info hidden">
-                                    <i class="fa-solid fa-file-lines file-icon"></i>
-                                    <div class="file-details">
-                                        <span id="loadedFileName" class="file-name">document.pdf</span>
-                                        <span id="loadedFileSize" class="file-size">1.2 MB</span>
-                                    </div>
-                                    <button id="removeFileBtn" class="btn-icon danger"><i class="fa-solid fa-xmark"></i></button>
-                                </div>
-                                
-                                <div class="ingest-actions">
-                                    <button id="processDocBtn" class="btn btn-primary" disabled>
-                                        <i class="fa-solid fa-gears"></i> Load & Split Document
-                                    </button>
-                                    <button id="indexDocBtn" class="btn btn-success" disabled>
-                                        <i class="fa-solid fa-database"></i> Generate Vector Index
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div class="card stats-card">
-                                <h2>Ingestion Statistics</h2>
-                                <div class="stats-grid">
-                                    <div class="stat-box">
-                                        <span class="stat-val" id="statChars">-</span>
-                                        <span class="stat-lbl">Total Characters</span>
-                                    </div>
-                                    <div class="stat-box">
-                                        <span class="stat-val" id="statChunks">-</span>
-                                        <span class="stat-lbl">Total Chunks</span>
-                                    </div>
-                                    <div class="stat-box">
-                                        <span class="stat-val" id="statAvgLen">-</span>
-                                        <span class="stat-lbl">Avg Chunk Length</span>
-                                    </div>
-                                    <div class="stat-box">
-                                        <span class="stat-val" id="statIndexingStatus">Empty</span>
-                                        <span class="stat-lbl">Index State</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Bottom side: Chunks visualization -->
-                        <div class="chunks-viewer card">
-                            <div class="chunks-viewer-header">
-                                <h2>Document Chunks Visualization</h2>
-                                <p class="card-desc">See exactly how LangChain's <code>RecursiveCharacterTextSplitter</code> breaks down the document.</p>
-                            </div>
-                            <div id="chunksGrid" class="chunks-grid">
-                                <div class="empty-state">
-                                    <i class="fa-solid fa-border-all empty-icon"></i>
-                                    <p>No document processed yet. Settings from the sidebar will control how characters are partitioned.</p>
-                                </div>
-                            </div>
-                        </div>
+        <!-- 5. Citation Details Modal overlay -->
+        <div id="citationModal" class="modal-overlay hidden">
+            <div class="modal-card card citation-card">
+                <div class="modal-header">
+                    <h2 id="citationTitle">Chunk #3 Source Content</h2>
+                    <button id="closeCitationBtn" class="btn-icon"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="citation-metadata">
+                        <span class="badge" id="citationScore">Cosine Similarity: 0.8524</span>
+                        <span class="badge secondary" id="citationDocSource">document.pdf</span>
                     </div>
-                </section>
-
-                <!-- Tab 2: Retrieval Visualizer -->
-                <section id="tab-retrieve" class="tab-panel">
-                    <div class="panel-layout max-height-layout">
-                        <div class="search-bar-container card">
-                            <h2>Simulate Vector Search</h2>
-                            <p class="card-desc">Enter a query to run a cosine similarity search against the indexed document vectors in the <code>InMemoryVectorStore</code>.</p>
-                            <div class="search-input-wrapper">
-                                <i class="fa-solid fa-magnifying-glass search-input-icon"></i>
-                                <input type="text" id="retrieveQueryInput" placeholder="Enter keywords or questions to search vector index...">
-                                <button id="retrieveBtn" class="btn btn-primary">
-                                    <i class="fa-solid fa-search"></i> Search
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="retrieval-results-container">
-                            <div class="results-header">
-                                <h3>Retrieved Context Chunks</h3>
-                                <span class="results-count" id="retrievalCount">0 results</span>
-                            </div>
-                            <div id="retrievalResults" class="retrieval-results-list">
-                                <div class="empty-state">
-                                    <i class="fa-solid fa-bezier-curve empty-icon"></i>
-                                    <p>Enter a query above to retrieve the most semantically similar context nodes.</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Tab 3: Chatbot -->
-                <section id="tab-chat" class="tab-panel">
-                    <div class="chat-layout">
-                        <!-- Chat Window -->
-                        <div class="chat-window card">
-                            <div class="chat-header">
-                                <div class="chat-agent-info">
-                                    <div class="agent-avatar"><i class="fa-solid fa-robot"></i></div>
-                                    <div>
-                                        <h3>RAG Assistant</h3>
-                                        <p class="agent-status"><span class="pulse-dot"></span> Anchored to: <strong id="chatDocumentName">Document</strong></p>
-                                    </div>
-                                </div>
-                                <button id="clearChatBtn" class="btn btn-outline danger btn-sm">
-                                    <i class="fa-solid fa-trash-can"></i> Clear Chat
-                                </button>
-                            </div>
-
-                            <div class="chat-messages" id="chatMessages">
-                                <div class="message system-msg">
-                                    <i class="fa-solid fa-circle-info"></i>
-                                    <span>Welcome! I will answer your questions using the retrieved knowledge chunks from your uploaded document. I will cite the specific source chunks.</span>
-                                </div>
-                            </div>
-
-                            <div class="chat-input-area">
-                                <div class="chat-input-wrapper">
-                                    <textarea id="chatInput" placeholder="Ask a question about the document... (Press Enter to send, Shift+Enter for new line)" rows="1"></textarea>
-                                    <button id="sendChatBtn" class="btn btn-primary btn-round">
-                                        <i class="fa-solid fa-paper-plane"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Technical Pipeline Visualizer Sidepanel -->
-                        <div class="pipeline-visualizer card">
-                            <div class="visualizer-header">
-                                <h3><i class="fa-solid fa-diagram-project"></i> Under the Hood</h3>
-                                <p class="card-desc">Inspect the actual prompt template injected with vector database chunks.</p>
-                            </div>
-                            <div class="visualizer-content" id="pipelineVisualizerContent">
-                                <div class="empty-state-small">
-                                    <i class="fa-solid fa-code empty-icon"></i>
-                                    <p>Ask a question in the chat to inspect the generated prompt and raw retrieval parameters.</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                    <pre class="citation-raw" id="citationRawContent"></pre>
+                </div>
             </div>
-        </main>
-    </div>
+        </div>
+    <div id="toast" class="toast hidden"></div>
+    <script src="app.js?v=1.0.4"></script>
 </body>
 </html>
